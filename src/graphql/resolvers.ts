@@ -1,16 +1,18 @@
-import { signToken } from "../auth";
 import { IResolvers } from "@graphql-tools/utils";
-import { buyRopa, createUser, validateUser } from "../collections/userCollection";
-import { createRopa, getRopa, getRopaPorID, getRopaFromIDs } from "../collections/clothingCollection";
+import { signToken } from "../auth";
+import { createUser, validateUser } from "../collections/trainerCollection";
+import { capturarPokemon, crearPokemon, getPokemonFromIDs, getPokemonOwnedFromIDs, getPokemonPorID, getPokemons, liberarPokemon } from "../collections/pokemonCollection";
 
 export const resolvers:IResolvers = {
 
     Query: {
-        clothes: async (_, { page, size }) =>{
-            return await getRopa(page, size);
+        pokemons: async (_, { page, size }) => {
+            return await getPokemons(page, size);
         },
-        clothing: async (_, { id }) =>{
-            return await getRopaPorID(id);
+        pokemon: async (_, { id }) => {
+            const pokemon = await getPokemonPorID(id);
+            if(!pokemon) return null;
+            return pokemon;
         },
         me: async (_, __, { user }) =>{
             if(!user) throw new Error("No estas logeado");
@@ -21,29 +23,40 @@ export const resolvers:IResolvers = {
         }
     },
 
-    User:{
-        clothes: async (parent) => {
-            return await getRopaFromIDs(parent.clothes);
+    OwnedPokemon:{
+        pokemon: async (parent) => {
+            return await getPokemonOwnedFromIDs(parent.pokemon);
+        }
+    },
+
+    Trainer:{
+        pokemons: async (parent) => {
+            return await getPokemonFromIDs(parent.pokemons);
         }
     },
 
     Mutation: {
-        register: async (_, { email, password }) => {
-            const idUsuarioCreado = await createUser(email, password);
+        startJourney: async (_, { name, password }) => {
+            const idUsuarioCreado = await createUser(name, password);
+            if(!idUsuarioCreado) throw new Error("Ese nombre ya existe");
             return signToken(idUsuarioCreado);
         },
-        login: async (_, { email, password }) => {
-            const user = await validateUser(email, password);
-            if(!user) throw new Error("Bad credentials");
-            return signToken(user._id.toString());
+        login: async (_, { name, password }) => {
+            const idUsuarioLogeado = await validateUser(name, password);
+            if(!idUsuarioLogeado) throw new Error("Ese nombre con esa contraseña no existe");
+            return signToken(idUsuarioLogeado.toString());
         },
-        addClothing: async (_, { name, size, color, price }, { user }) => {
-            if(!user) throw new Error("No estas logeado para crear ropa");
-            return await createRopa(name, size, color, price);
+        createPokemon: async (_, { name, description, height, weight, types}, { user }) => {
+            if(!user) throw new Error("No estas logeado para crear un pokemon");
+            return await crearPokemon(name, description, height, weight, types);
         },
-        buyClothing: async (_, { clothingId }, { user }) => {
-            if(!user) throw new Error("No estas logeado para comprar ropa");
-            return await buyRopa(clothingId, user._id)
+        catchPokemon: async (_, { pokemonId, nickname}, { user }) => {
+            if(!user) throw new Error("No estas logeado para capturar un pokemon");
+            return await capturarPokemon(pokemonId, nickname, user._id);
+        },
+        freePokemon: async (_, { ownedPokemonId }, { user }) => {
+            if(!user) throw new Error("No estas logeado para liberar un pokemon");
+            return await liberarPokemon(ownedPokemonId, user._id);
         }
     }
 }
